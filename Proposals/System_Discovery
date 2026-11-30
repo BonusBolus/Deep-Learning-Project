@@ -1,0 +1,71 @@
+Project Proposal: Discovering Nonlinear Damping Laws from Sparse, Noisy Data
+Deep Learning project, System Discovery
+1. Motivation
+Many physical systems can be modelled as grey-boxes. They are governed by equations in which most terms are well understood, while one term, such as a friction or damping law, is not. Learning that missing term from measurements is an important task in scientific machine learning. It matters in robotics and structural dynamics, where a wrong damping model leads to poor control and poor prediction.
+A single damped oscillator is a simple system where this problem is non-trivial. It is cheap to simulate, the ground truth is known exactly, and it is easy to vary one factor at a time. This lets us ask not only whether a method works, but when and why it fails.
+2. System
+We consider
+m·x''(t) + g(x'(t)) + k·x(t) = F(t),
+where the mass m and stiffness k are known, F(t) is a known excitation (zero for free decay), and g is the unknown damping force. Data are generated with a numerical ODE solver and corrupted with synthetic measurement noise.
+We use three ground-truth damping laws of increasing difficulty (for example):
+1.	Quadratic drag: g(v) = c·|v|·v. Smooth, and contained in a standard polynomial/absolute-value library. Serves as a sanity check.
+2.	Viscous plus Coulomb friction: g(v) = c·v + μ·sign(v). Non-smooth at v = 0.
+3.	Stribeck-like friction: a saturating, velocity-weakening law (for example a tanh-based form with a dip). Not exactly representable in any small candidate library.
+3. Research question
+Main question. How well can a sparse-regression method, a grey-box neural ODE, and a physics-informed neural network recover an unknown nonlinear damping law of an oscillator from noisy and sparse measurements, and how does recovery degrade when the true law lies outside the assumptions of the method?
+Sub-questions.
+(Could be reduced to contain the scope.)
+•	RQ1 (noise). How does measurement noise affect each method's accuracy in recovering g(v)?
+•	RQ2 (sparsity). How do temporal sampling density, observing only position versus position and velocity, and the amount of data affect recovery?
+•	RQ3 (misspecification). What happens when g is non-smooth or not in the candidate library?
+•	RQ4 (identifiability). Which part of g(v) can be recovered at all, given how the system is excited?
+4. Methods
+(Need to be researched further if these are the ones we choose.)
+Method	What is learned	Role in the study
+Weak-form SINDy	Sparse coefficients over a library of candidate terms (v, v³, |v|v, sign(v), ...)	Interpretable, symbolic baseline. A finite-difference SINDy variant is included as an ablation to isolate the effect of the weak form.
+Grey-box neural ODE (universal differential equation)	g(v) as a small MLP inside the known ODE, trained by integrating the trajectory	Flexible, non-symbolic method that is not limited to a library
+PINN with learnable damping	x(t) as one network and g(v) as a second network, trained with data and ODE-residual losses	Denoises implicitly and handles irregular sampling
+
+5. Hypotheses
+Each hypothesis is stated so that it can be confirmed or refuted by the experiments.
+•	H1 (clean baseline). With clean, well-excited data and a correct library, all three methods recover law 1. Weak-form SINDy gives the lowest coefficient error, since it solves a convex problem and exploits the correct structure.
+•	H2 (noise).  SINDy degrades fastest with noise, because differentiating noisy data amplifies the noise.  The PINN is the most noise-robust at high noise levels, because it fits a smooth x(t). The neural ODE lies in between.
+•	H3 (non-smoothness). For law 2, SINDy recovers the law only if sign(v) is in the library. Both neural methods smooth the discontinuity at v = 0 and underestimate the Coulomb term μ near zero velocity.
+•	H4 (misspecification). For law 3, SINDy returns a dense, non-physical combination of library terms that fits well within the training range but extrapolates poorly. The neural methods fit the law better within the training range. Their extrapolation to unseen amplitudes degrades, so low in-range error alone does not indicate that the physics was found.
+•	H5 (sparsity). Observing only x (with velocity inferred) hurts all methods, and hurts the derivative-based SINDy variant most. Below a critical sampling density of a few points per period, all methods fail to recover g(v).
+•	H6 (identifiability). g(v) can only be recovered over the velocity range that the data actually visit. Free decay from a single initial condition explores a thin slice of phase space and gives large errors at velocities not visited, for every method. Multiple initial conditions or forced excitation reduce this error.
+6. Experimental design
+Factors.
+•	Damping law: 3 levels (laws 1 to 3)
+•	Method: 3 levels, plus the finite-difference SINDy ablation
+•	Noise level: for example 0, 0.5, 2, and 5% of signal amplitude
+•	Sampling interval: dense down to a few points per period
+•	Observation: x only versus x and v
+•	Excitation: free decay (single initial condition), many initial conditions, forced (Could be removed to contain the scope).
+We will not run the full grid. A small core grid is fixed early (all methods, all laws, noise sweep with dense sampling and rich excitation). The sparsity and excitation sweeps are then run on a subset (for example laws 1 and 3). Each setting is repeated with several random seeds, and results are reported as mean and spread.
+Evaluation data. Test trajectories use initial conditions unseen in training, including a held-out set with larger amplitudes for extrapolation.
+7. Metrics
+•	Support recovery (SINDy): F1 score of the selected terms against the true terms.
+•	Coefficient error: relative error of the recovered coefficients where a symbolic form exists.
+•	Damping-curve error: error between recovered and true g(v), over the excited velocity range and outside of it.
+•	Rollout error: trajectory error on unseen initial conditions over a long horizon.
+•	Extrapolation error: rollout and g(v) error at amplitudes above the training range.
+•	Cost: training time and number of tuned hyperparameters, as a practical comparison.
+8. Analysis plan
+Results will be connected to explanations rather than only reported. In particular:
+•	why noise amplification in numerical differentiation separates the finite-difference and weak-form variants (H2),
+•	why smooth function approximators and non-smooth physics clash at v = 0 (H3),
+•	why library choice determines what SINDy can and cannot represent (H3, H4),
+•	why trajectory-matching and residual-based losses behave differently under noise (H2, H5),
+•	why identifiability is limited by the visited region of phase space (H6).
+Negative results, such as a hypothesis not being supported, are reported and discussed as findings.
+9. Scope, risks, and extension
+•	Scope risk. Three methods, three laws, and several sweeps can grow quickly. Mitigation: fix the core grid in the first week, and treat everything else as optional.
+•	PINN training. PINNs are sensitive to loss weighting. Mitigation: use a simple weighting scheme, report sensitivity, and allow a fixed budget for tuning.
+•	Fair comparison. Methods differ in assumptions and tuning effort. Mitigation: use the same data, the same noise realizations, and a comparable tuning budget for each method.
+10. Work plan
+1.	Setup: data generation for all three laws, noise model, and evaluation code.
+2.	Baselines: get all three methods working on law 1 with clean data (check H1).
+3.	Core experiments: noise sweep across laws and methods (H2, H3, H4).
+4.	Sparsity and excitation experiments: sampling density, observed variables, and excitation (H5, H6).
+5.	Report: figures, discussion of each hypothesis, and conclusions.
