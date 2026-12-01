@@ -1,0 +1,15 @@
+[Deep_Learning_Project]
+name = "Deep_Learning_Project"
+version = "0.0.1"
+requires-python = "==3.12"
+dependencies = [
+    "numpy",
+    "matplotlib",
+    "torch",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
