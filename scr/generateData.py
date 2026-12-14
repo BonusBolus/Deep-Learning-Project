@@ -1,40 +1,41 @@
+from NBodyPlotter import NBodyPlotter
 from NBodySimulator import Body, NBodySimulator
 
 #### --------------- DATA GENERATION SETTINGS ---------- #########
-# N_bodies = 4
-# m_range = [1e-4, 1e4] #kg
-# r_range = [1e-3, 1e3] #m
-# position_range = ([-1000,1000],[-1000,1000]) #m ([x_min,x_max],[y_min,y_max])
-# velocity_range
+N_bodies_max = 4
+m_range = [1e-4, 1e4] #kg
+r_range = [1e-3, 1e3] #m
+position_range = ([-1000,1000],[-1000,1000]) #m ([x_min,x_max],[y_min,y_max])
+velocity_range = ([-1000, 1000], [-1000, 1000]) #m ([vx_min, vx_max], [vy_min, vy_max])
 
 
 # Define initial bodies
 bodies = [
     Body(
-        mass=1e-2,
-        radius=0.1,
+        mass=1e3,
+        radius=5,
         position=(0.0, 0.0),
         velocity=(0.0, 0.0)
     ),
     Body(
-        mass=1e-3,
-        radius=0.01,
-        position=(1.0, 0.0),
-        velocity=(0.0, 1.0)
+        mass=1e-2,
+        radius=1,
+        position=(100.0, 0.0),
+        velocity=(0.0, 3.16)
     ),
     Body(
-        mass=1e-4,
-        radius=0.01,
-        position=(1.5, 0.0),
-        velocity=(0.0, 0.8)
+        mass=1e-2,
+        radius=1,
+        position=(0.0, 200.0),
+        velocity=(-1.9, 0.0)
     )
 ]
 
 # Simulation parameters
-sim_time = 10.0
-integrator = "whfast"
-dt = 0.01
-G_var = 1.0
+sim_time = 100.0
+integrator = "leapfrog"
+dt = 0.001
+G_var = 1.0 
 softening = 0.0
 verbose = True
 
@@ -54,11 +55,10 @@ trajectory = simulator.run_sim(
     verbose=verbose
 )
 
-# simulator.plot_trajectory(trajectory)
-simulator.animate_trajectory(
-    trajectory,
-    interval=2,
-    trail_length=100
+plotter = NBodyPlotter()
+# plotter.plot_trajectory(trajectory)
+ani = plotter.plot_trajectory_and_errors(
+    trajectory  
 )
 
 
