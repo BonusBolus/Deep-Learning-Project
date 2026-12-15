@@ -96,6 +96,7 @@ def generate_data(data_name: str, G_var: float, softening: float, integrator: st
         "min_distance": min_distance,
         "virial_range": virial_range,
         "r_eject": r_eject,
+        "perbuation_bool": perbuation,
         "perbuation_size": perbuation_size,
         "chaos_threshold": chaos_threshold
     }
@@ -127,16 +128,18 @@ def generate_data(data_name: str, G_var: float, softening: float, integrator: st
         # a body was ejected in one of the runs: sample a new system instead
         if any(np.linalg.norm(run.positions, axis=2).max() > r_eject for run in runs):
             continue
-
-        if perbuation:
-            final = np.array([run.positions[-1] for run in runs]) #(run, body, xy)
-            difference = np.linalg.norm(final[:, None] - final[None], axis=-1).max() #all pairs of runs
-
+        
+        #### Advies op project proposal was om dit niet te doen
+        # if perbuation:
+        #     final = np.array([run.positions[-1] for run in runs]) #(run, body, xy)
+        #     difference = np.linalg.norm(final[:, None] - final[None], axis=-1).max() #all pairs of runs   
+        
+        # In principe is er maar 1 run per system, want geen perbuation
         for r, run in enumerate(runs):
             row = {"system": system, "run": r, "trajectory": run}
-            if perbuation:
-                row["final_difference"] = difference
-                row["chaos"] = difference > chaos_threshold
+            # if perbuation:
+            #     row["final_difference"] = difference
+            #     row["chaos"] = difference > chaos_threshold
             rows.append(row)
 
         system += 1
@@ -164,19 +167,18 @@ softening = 0.05 #Plummer softening: the pairwise force uses 1/(r² + ε²) inst
 verbose = True
 
 #### Generate data
-path = generate_data(data_name="test_run", G_var=G_var, softening=softening, integrator = integrator, dt = dt, sim_time_range=sim_time, N_sim=N_runs, perbuation=True)
+path = generate_data(data_name="test_run", G_var=G_var, softening=softening, integrator = integrator, dt = dt, sim_time_range=sim_time, N_sim=N_runs, perbuation=False)
 
 #Extract data run which converges to chaos
 df = pd.read_pickle(path)
-# Extract the three runs of the first chaotic system
-chaos = df[df["chaos"] == True]
-runs = df[df["system"] == 0]["trajectory"].tolist()
+# Extract the run of the first system
+run = df[df["system"] == 0]["trajectory"]
 
 
-NBodyPlotter().plot_trajectory(runs)
-NBodyPlotter().plot_errors(runs)
-NBodyPlotter().plot_trajectory_and_errors(runs)
-NBodyPlotter().animate_trajectory_and_errors(runs)
+# NBodyPlotter().plot_trajectory(runs)
+# NBodyPlotter().plot_errors(runs)
+# NBodyPlotter().plot_trajectory_and_errors(runs)
+NBodyPlotter().animate_trajectory_and_errors(run)
 
 
 
