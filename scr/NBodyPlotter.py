@@ -302,7 +302,7 @@ class NBodyPlotter:
         if handles:
             fig.legend(
                 handles=handles, loc="outside right upper", frameon=False, alignment="left", handlelength=3,
-                title="dot size = mass (log)\nshaded disc = true radius" if show_trajectory else None
+                title="dot area ∝ mass\nshaded disc = true radius" if show_trajectory else None
             )
 
     def _draw_trajectory(self, fig, ax, trajectories, center_of_mass, trail_length):
@@ -397,10 +397,10 @@ class NBodyPlotter:
         linestyle = LINE_STYLES[n % len(LINE_STYLES)]
         alpha = 1 if n == 0 else 0.5
 
-        # Disc = true radius, dot = mass (area on a log scale, so small bodies stay visible)
-        relative = np.log10(np.maximum(np.array([b.mass for b in bodies]) / top_mass, 1e-4)) / 4 + 1
+        # Disc = true radius, dot area proportional to mass
+        sizes = 400 * np.array([b.mass for b in bodies]) / top_mass
         dots = ax.scatter(
-            *positions[0].T, s=70 + 130 * relative, c=colors, alpha=alpha,
+            *positions[0].T, s=sizes, c=colors, alpha=alpha,
             edgecolors=STYLE["axes.facecolor"], linewidths=1.5, zorder=5
         )
         discs = [

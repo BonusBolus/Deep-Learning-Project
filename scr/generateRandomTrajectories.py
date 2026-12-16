@@ -177,7 +177,7 @@ run = df[df["system"] == 0]["trajectory"]
 
 # NBodyPlotter().plot_trajectory(runs)
 # NBodyPlotter().plot_errors(runs)
-# NBodyPlotter().plot_trajectory_and_errors(runs)
+NBodyPlotter().plot_trajectory_and_errors(run)
 NBodyPlotter().animate_trajectory_and_errors(run)
 
 
