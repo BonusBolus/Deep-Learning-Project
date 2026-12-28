@@ -24,12 +24,12 @@ class GNN(nn.Module):
 
         # i = sender, j = receiver
 
-        # Input: [x_j (1), y_j (1), ||r_ij|| (1), v_xj (1), v_yj (1), m_j (1), m_i (1)] = 7
+        # Input: [x_j [1], y_j [1], ||r_ij|| [1], v_xj [1], v_yj [1], m_j [1], m_i [1]] = 7
         edge_input_dim = 7
         self.edge_mlp = mlp(edge_input_dim, hidden_dim, message_dim)
         
-        # Node MLP input: [v_xj (1), v_yj (1), m_j (1), sum(h_ij) (message_dim)] = 3 + message_dim
-        # Node MLP output: [delta_r_j (2), delta_v_j (2)] = 4
+        # Node MLP input: [v_xj [1], v_yj [1], m_j [1], sum(h_ij) (message_dim)] = 3 + message_dim
+        # Node MLP output: [delta_r_j [2], delta_v_j [2]] = 4
         self.node_mlp = mlp(3 + message_dim, hidden_dim, 4)
         
         self.apply(self._init_weights)
