@@ -18,16 +18,18 @@ def mlp(input_dim, hidden_dim, output_dim):
 
 
 class GNN(nn.Module):
-    def __init__(self, node_dim=5, hidden_dim=32, message_dim=16):
+    def __init__(self, hidden_dim=32, message_dim=16):
         super().__init__()
         self.message_dim = message_dim
 
-        # Input: [r_ij (2), ||r_ij|| (1), v_ij (2), m_i (1), m_j (1)] = 7
+        # j = sender, i = receiver
+
+        # Input: [x_j (1), y_j (1), ||r_ij|| (1), v_xj (1), v_yj (1), m_j (1), m_i (1)] = 7
         edge_input_dim = 7
         self.edge_mlp = mlp(edge_input_dim, hidden_dim, message_dim)
         
-        # Node MLP input: [v_j (2), m_j (1), sum(h_ij) (message_dim)] = 3 + message_dim
-        # Node MLP output: [delta_p (2), delta_v (2)] = 4
+        # Node MLP input: [v_xj (1), v_yj (1), m_j (1), sum(h_ij) (message_dim)] = 3 + message_dim
+        # Node MLP output: [delta_r_j (2), delta_v_j (2)] = 4
         self.node_mlp = mlp(3 + message_dim, hidden_dim, 4)
         
         self.apply(self._init_weights)
@@ -54,7 +56,7 @@ class GNN(nn.Module):
         # 2. Aggregate incoming messages at destination node j
         agg = torch.zeros(x.size(0), self.message_dim, device=x.device).index_add_(0, dst, msgs)
 
-        # 3. Node Update: [delta_p, delta_v] = f_v([v_j, m_j, agg])
+        # 3. Node Update: [delta_r_j, delta_v_j] = f_v([v_xj, v_yj, m_j, agg])
         node_input = torch.cat([x[:, 2:5], agg], dim=-1)                  # [num_nodes, 3 + message_dim]
         delta = self.node_mlp(node_input)                                 # [num_nodes, 4]
 
@@ -81,7 +83,7 @@ node_features = torch.rand(N, 5)  # [x, y, vx, vy, mass]
 
 edge_index = build_fully_connected_edges(N)
 
-model = GNN(node_dim=5, hidden_dim=32, message_dim=16)
+model = GNN(hidden_dim=32, message_dim=16)
 
 # --- Rollout Loop ---
 steps = 10
