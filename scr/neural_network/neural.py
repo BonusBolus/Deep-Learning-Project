@@ -2,9 +2,11 @@ import random
 import torch
 import torch.nn as nn
 
-random.seed(42)
-torch.manual_seed(42)
-torch.cuda.manual_seed(42)
+seed = 42
+
+random.seed(seed)
+torch.manual_seed(seed)
+torch.cuda.manual_seed(seed)
 
 
 def mlp(input_dim, hidden_dim, output_dim):
