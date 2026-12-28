@@ -22,7 +22,7 @@ class GNN(nn.Module):
         super().__init__()
         self.message_dim = message_dim
 
-        # j = sender, i = receiver
+        # i = sender, j = receiver
 
         # Input: [x_j (1), y_j (1), ||r_ij|| (1), v_xj (1), v_yj (1), m_j (1), m_i (1)] = 7
         edge_input_dim = 7
