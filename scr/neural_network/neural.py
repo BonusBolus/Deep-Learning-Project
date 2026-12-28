@@ -2,9 +2,11 @@ import random
 import torch
 import torch.nn as nn
 
+from NBodySimulator import Body, Trajectory
+
 seed = 42
 
-random.seed(seed)
+rng = random.seed(seed)
 torch.manual_seed(seed)
 torch.cuda.manual_seed(seed)
 
@@ -98,3 +100,4 @@ steps = 10
 for step in range(steps):
     node_features = model(node_features, edge_index)
     print(f"Step {step + 1} | shape: {node_features.shape}\n{node_features[1]}\n")
+    

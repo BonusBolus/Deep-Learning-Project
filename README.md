@@ -28,6 +28,7 @@ This automatically installs the required Python version and dependencies.
 
 ```bash
 uv run python src/my_package/main.py
+or just run in VSC if you have a .venv 
 ```
 
 Or activate the virtual environment manually:
