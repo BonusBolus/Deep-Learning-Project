@@ -20,15 +20,15 @@ def mlp(input_dim, hidden_dim, output_dim):
         nn.Linear(hidden_dim, output_dim),
     )
 
-# r_ij = p_j - p_i
-# v_ij = v_j - v_i
-# h_ij = f_e([r_ij, ||r_ij||, v_ij, m_i, m_j])
-# [delta_p_j, delta_v_j] = f_v([v_j, m_j, sum(h_ij)])
-
 class GNN(nn.Module):
     def __init__(self, hidden_dim=32, message_dim=16):
         super().__init__()
         self.message_dim = message_dim
+
+        # r_ij = p_j - p_i
+        # v_ij = v_j - v_i
+        # h_ij = f_e([r_ij, ||r_ij||, v_ij, m_i, m_j])
+        # [delta_p_j, delta_v_j] = f_v([v_j, m_j, sum(h_ij)])
 
         # i = sender, j = receiver
 
