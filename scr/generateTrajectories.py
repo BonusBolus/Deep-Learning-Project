@@ -9,6 +9,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 sim_set_name = "test_run"  # name of the csv file made by generateSimSet.py
+output_dt = 0.02  # fixed time between saved states, this is the time step the GNN learns
 
 
 ### Function to simulate all runs of a simulation set
@@ -22,7 +23,7 @@ def generate_trajectories(name: str) -> Path:
 
     # shortcut: all trajectories are kept in memory, save in parts if a dataset no longer fits
     data = sim_set[["system", "run"]].copy()
-    data["trajectory"] = [simulate_row(row) for row in tqdm(sim_set.to_dict("records"), desc=name, unit="run")]
+    data["trajectory"] = [simulate_row(row, output_dt) for row in tqdm(sim_set.to_dict("records"), desc=name, unit="run")]
 
     path = path.parent.parent / "trajectory_local" / f"{name}.pkl"
     path.parent.mkdir(exist_ok=True)

@@ -1,8 +1,18 @@
 import random
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
+from torch.utils.data import Dataset
 
-from NBodySimulator import Body, Trajectory
+from dataclasses import dataclass
+
+sys.path.append(str(Path(__file__).parent.parent))  # scr/, the pickles need NBodySimulator from there
+
+from train import Trainer, split_systems
 
 seed = 42
 
@@ -19,8 +29,20 @@ def mlp(input_dim, hidden_dim, output_dim):
         nn.ReLU(),
         nn.Linear(hidden_dim, output_dim),
     )
+    
+def build_fully_connected_edges(num_nodes):
+    # Shape: [num_nodes, num_nodes]
+    grid = torch.arange(num_nodes)
+    src = grid.repeat_interleave(num_nodes)
+    dst = grid.repeat(num_nodes)
+
+    # Remove self-loops (where src == dst)
+    mask = src != dst
+    edge_index = torch.stack([src[mask], dst[mask]], dim=0)  # [2, N * (N - 1)]
+    return edge_index
 
 class GNN(nn.Module):
+    
     def __init__(self, hidden_dim=32, message_dim=16):
         super().__init__()
         self.message_dim = message_dim
@@ -73,31 +95,42 @@ class GNN(nn.Module):
         # Add delta to [x, y, vx, vy] and keep mass unchanged
         return torch.cat([X[:, 0:4] + delta, X[:, 4:5]], dim=-1)
 
-
-
-def build_fully_connected_edges(num_nodes):
-    # Shape: [num_nodes, num_nodes]
-    grid = torch.arange(num_nodes)
-    src = grid.repeat_interleave(num_nodes)
-    dst = grid.repeat(num_nodes)
-
-    # Remove self-loops (where src == dst)
-    mask = src != dst
-    edge_index = torch.stack([src[mask], dst[mask]], dim=0)  # [2, N * (N - 1)]
-    return edge_index
-
-
-# --- Setup ---
-N = 10
-node_features = torch.rand(N, 5)  # [x, y, vx, vy, mass]
-
-edge_index = build_fully_connected_edges(N)
-
-model = GNN(hidden_dim=32, message_dim=16)
-
-# --- Rollout Loop ---
-steps = 10
-for step in range(steps):
-    node_features = model(node_features, edge_index)
-    print(f"Step {step + 1} | shape: {node_features.shape}\n{node_features[1]}\n")
+class PairDataset(Dataset):
     
+    def __init__(self, trajectories):
+        self.pairs = []
+        dt = trajectories[0].times[1] - trajectories[0].times[0]
+        for t in trajectories:
+            if not np.allclose(np.diff(t.times), dt):
+                raise ValueError("trajectories need one fixed time step, run generateTrajectories.py again")
+            mass = torch.tensor([[b.mass] for b in t.bodies], dtype=torch.float32)
+            state = torch.tensor(np.concatenate([t.positions, t.velocities], axis=2), dtype=torch.float32)
+            self.pairs += [(torch.cat([a, mass], 1), b) for a, b in zip(state[:-1], state[1:])]
+
+    def __len__(self):
+        return len(self.pairs)
+
+    def __getitem__(self, i):
+        return self.pairs[i]
+
+def collate(batch):  # systems have 2-4 bodies: merge them into one big graph with separate parts
+    edges, offset = [], 0
+    for x, _ in batch:
+        edges.append(build_fully_connected_edges(len(x)) + offset)
+        offset += len(x)
+    return torch.cat([x for x, _ in batch]), torch.cat([y for _, y in batch]), torch.cat(edges, dim=1)
+
+
+# --- Training: only when this file is run, not when GNN is imported somewhere else ---
+if __name__ == "__main__":
+    sim_set_name = "test_run"  # name of the pkl file made by generateTrajectories.py
+    epochs = 50
+
+    path = Path(__file__).parents[2] / "data" / "trajectory_local" / f"{sim_set_name}.pkl"
+    parts = split_systems(pd.read_pickle(path), seed, train_fraction=0.8, val_fraction=0.1)  # the rest is the test set
+    train, val, test = [PairDataset(part["trajectory"].tolist()) for part in parts]
+    print(f"Pairs: {len(train)} train, {len(val)} validation, {len(test)} test")
+
+    trainer = Trainer(GNN(), train, val, test, collate, batch_size=64, learning_rate=1e-3)
+    trainer.fit(epochs, save_path=path.with_suffix(".pt"))
+    print(f"Test loss {trainer.test():.4f}")

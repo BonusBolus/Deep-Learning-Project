@@ -57,7 +57,7 @@ class NBodySimulator:
             print(f"Created REBOUND sim object with: {len(self.bodies)} bodies")
             
             
-    def run_sim(self, sim_time: float, integrator: str, dt: float, G_var: float, softening: float, verbose: bool) -> Trajectory:
+    def run_sim(self, sim_time: float, integrator: str, dt: float, G_var: float, softening: float, verbose: bool, output_dt: float | None = None) -> Trajectory:
         
         if integrator == "whfast" and softening != 0:
             raise ValueError("whfast ignores softening between the bodies and the first body, use leapfrog or ias15")
@@ -68,8 +68,9 @@ class NBodySimulator:
         self.positions = []
         self.velocities = []
 
-        #will be called on every step; thus also works for adaptive dt
-        self.sim.heartbeat = self._heartbeat
+        #without output_dt, save every step of the integrator; thus also works for adaptive dt
+        if output_dt is None:
+            self.sim.heartbeat = self._heartbeat
         
         #Print sim integrator info
         self.sim.integrator = integrator
@@ -91,7 +92,13 @@ class NBodySimulator:
             print(f"Starting REBOUND sim for: {sim_time} seconds") 
         
         # Run sim
-        self.sim.integrate(sim_time)
+        if output_dt is None:
+            self.sim.integrate(sim_time)
+        else:
+            #save at fixed times only, the integrator still picks its own steps in between
+            for k in range(int(sim_time / output_dt + 1e-9) + 1):
+                self.sim.integrate(k * output_dt)
+                self._heartbeat(None)
         
         trajectory = Trajectory(
             times=self.times,
@@ -179,7 +186,7 @@ class NBodySimulator:
 
 
 ### Function to simulate one row of a simulation set csv (see generateSimSet.py)
-def simulate_row(row: dict) -> Trajectory:
+def simulate_row(row: dict, output_dt: float | None = None) -> Trajectory:
     bodies = [
         Body(
             mass=row[f"m_{k}"],
@@ -190,5 +197,6 @@ def simulate_row(row: dict) -> Trajectory:
         for k in range(row["N"])
     ]
     return NBodySimulator(bodies, verbose=False).run_sim(
-        row["sim_time"], row["integrator"], row["dt"], row["G_var"], row["softening"], verbose=False
+        row["sim_time"], row["integrator"], row["dt"], row["G_var"], row["softening"], verbose=False,
+        output_dt=output_dt
     )
