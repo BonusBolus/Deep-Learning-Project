@@ -11,8 +11,8 @@ from pathlib import Path
 from tqdm import tqdm
 
 #### --------------- SIMULATION SET SETTINGS ---------- #########
-sim_set_name = "test_run"  # name of the csv file
-N_systems = 1000  # accepted systems, with perbuation every system gives 3 runs
+sim_set_name = "first_test"  # name of the csv file
+N_systems = 100  # accepted systems, with perbuation every system gives 3 runs
 seed = 0  # same seed and settings give the same set, use another seed for e.g. a test set
 
 # N-body units (G = 1): dynamics depend only on mass ratios and energy, not absolute scale
@@ -26,15 +26,15 @@ min_distance = 0.1  # min pairwise distance at t=0
 virial_range = [0.25, 0.5]  # K/|U|; higher values eject bodies more often. Energy of the system at start.  Q < 0.5, cold collape, Q = 0.5, virial equilibrium. Q>1 explodes
 
 #simulation settings
-sim_time_range = [1, 10]  # a few crossing times; longer runs mostly eject a body
-integrator = "ias15"  # adaptive time step
-dt = 0.001  # ias15 only uses this as its first step
+sim_time_range = [1, 3]  # a few crossing times; longer runs mostly eject a body
+integrator = "leapfrog"  # adaptive time step
+dt = 0.001  # step size (ias15 only uses it as its first step), also the time between the saved states the GNN learns from
 G_var = 1.0  #the gravitational constant
 softening = 0.05  #Plummer softening: the pairwise force uses 1/(r² + ε²) instead of 1/r². That caps the force when two bodies get very close, which stops the huge accelerations and tiny time steps of near-collisions.
 
 #stability settings: a system is resampled if one of its runs exceeds these
 r_eject = 5.0  # a body leaves r > r_eject
-max_energy_error = 1e-10  # relative. Pilot with ias15: below 3e-14, so this only catches broken runs. Raise it for leapfrog
+max_energy_error = 1e-7  # relative. Pilot with ias15: below 3e-14, so this only catches broken runs. Raise it for leapfrog
 
 #perbuation settings
 perbuation = False  # True: 3 runs per system, each with its own small perbuation

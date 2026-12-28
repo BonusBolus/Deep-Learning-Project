@@ -1,0 +1,24 @@
+{
+    "sim_set_name": "first_test",
+    "dt": 0.001,
+    "seed": 42,
+    "hidden_dim": 32,
+    "message_dim": 16,
+    "train_fraction": 0.8,
+    "val_fraction": 0.1,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "epochs": 10,
+    "test_systems": [
+        8,
+        12,
+        13,
+        14,
+        36,
+        47,
+        53,
+        65,
+        66,
+        77
+    ]
+}

@@ -1,0 +1,37 @@
+{
+    "N_systems": 100,
+    "seed": 0,
+    "N_bodies_min": 3,
+    "N_bodies_max": 3,
+    "m_range": [
+        0.1,
+        1.0
+    ],
+    "position_range": [
+        [
+            -1,
+            1
+        ],
+        [
+            -1,
+            1
+        ]
+    ],
+    "min_distance": 0.1,
+    "virial_range": [
+        0.25,
+        0.5
+    ],
+    "sim_time_range": [
+        1,
+        3
+    ],
+    "integrator": "leapfrog",
+    "dt": 0.001,
+    "G_var": 1.0,
+    "softening": 0.05,
+    "r_eject": 5.0,
+    "max_energy_error": 1e-07,
+    "perbuation": false,
+    "perbuation_size": 0.0001
+}

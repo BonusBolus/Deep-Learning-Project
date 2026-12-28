@@ -1,7 +1,9 @@
+import json
 import random
 import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
@@ -15,7 +17,8 @@ sys.path.append(str(Path(__file__).parent.parent))  # scr/, the pickles need NBo
 from train import Trainer, split_systems
 
 #### --------------- SETTINGS ---------- #########
-sim_set_name = "test_run"  # name of the pkl file made by generateTrajectories.py
+sim_set_name = "first_test"  # name of the pkl file made by generateTrajectories.py
+model_name = "first_test"  # name of the saved model, use a new name to keep the previous one
 seed = 42  # for the split, the initial weights and the shuffling
 
 #model settings
@@ -27,7 +30,8 @@ train_fraction = 0.8  # fraction of the systems
 val_fraction = 0.1  # the rest is the test set
 batch_size = 64  # pairs per update
 learning_rate = 1e-3
-epochs = 50
+epochs = 10
+live_plot = True  # show the loss during training. False: only save the plot, e.g. for several runs in a row
 
 rng = random.seed(seed)
 torch.manual_seed(seed)
@@ -151,5 +155,28 @@ if __name__ == "__main__":
     print(f"Pairs: {len(train)} train, {len(val)} validation, {len(test)} test")
 
     trainer = Trainer(GNN(hidden_dim, message_dim), train, val, test, collate, batch_size, learning_rate)
-    trainer.fit(epochs, save_path=path.with_suffix(".pt"))
+
+    # best weights (.pt), settings (.json) and loss plot (.png), overwritten by the next run with the same model_name
+    output = Path(__file__).parents[2] / "neural_network_output" / f"{model_name}.pt"
+    output.parent.mkdir(exist_ok=True)
+
+    # everything test.py needs to rebuild the model and find the systems it has not seen
+    times = parts[0]["trajectory"].iloc[0].times
+    output.with_name(f"{model_name}_settings.json").write_text(json.dumps({
+        "sim_set_name": sim_set_name,
+        "dt": times[1] - times[0],
+        "seed": seed,
+        "hidden_dim": hidden_dim,
+        "message_dim": message_dim,
+        "train_fraction": train_fraction,
+        "val_fraction": val_fraction,
+        "batch_size": batch_size,
+        "learning_rate": learning_rate,
+        "epochs": epochs,
+        "test_systems": parts[2]["system"].unique().tolist()
+    }, indent=4))
+
+    trainer.fit(epochs, output, live_plot)
     print(f"Test loss {trainer.test():.4f}")
+    print(f"Saved the weights, settings and loss plot in {output.parent}")
+    plt.show()  # keep the live plot open until it is closed
