@@ -176,3 +176,19 @@ class NBodySimulator:
         self.velocities.append([
             (p.vx, p.vy) for p in sim.particles
         ])
+
+
+### Function to simulate one row of a simulation set csv (see generateSimSet.py)
+def simulate_row(row: dict) -> Trajectory:
+    bodies = [
+        Body(
+            mass=row[f"m_{k}"],
+            radius=0.0,
+            position=(row[f"x_{k}"], row[f"y_{k}"]),
+            velocity=(row[f"vx_{k}"], row[f"vy_{k}"])
+        )
+        for k in range(row["N"])
+    ]
+    return NBodySimulator(bodies, verbose=False).run_sim(
+        row["sim_time"], row["integrator"], row["dt"], row["G_var"], row["softening"], verbose=False
+    )

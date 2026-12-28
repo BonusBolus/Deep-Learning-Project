@@ -2,7 +2,7 @@
 
 One simulation time unit lasts one second on screen (change with --speed).
 
-    uv run python scr/showdata.py                    newest file in data/, system 0
+    uv run python scr/showdata.py                    newest file in data/trajectory_local/, system 0
     uv run python scr/showdata.py --system 5         another system
     uv run python scr/showdata.py --list              what is in the file
     uv run python scr/showdata.py --view errors       only errors (or: trajectory)
@@ -63,7 +63,7 @@ def play_in_real_time(times, speed):
 
 def main():
     parser = argparse.ArgumentParser(description="Show generated N-body data in real time")
-    parser.add_argument("file", nargs="?", type=Path, help=".pkl file (default: newest in data/)")
+    parser.add_argument("file", nargs="?", type=Path, help=".pkl file (default: newest in data/trajectory_local/)")
     parser.add_argument("--system", type=int, default=0)
     parser.add_argument("--run", type=int, default=0)
     parser.add_argument("--speed", type=float, default=1.0, help="simulation time units per second")
@@ -76,9 +76,9 @@ def main():
 
     path = args.file
     if path is None:
-        files = list((Path(__file__).parent.parent / "data").glob("*.pkl"))
+        files = list((Path(__file__).parent.parent / "data" / "trajectory_local").glob("*.pkl"))
         if not files:
-            parser.error("no .pkl files in data/, run generateData.py first")
+            parser.error("no .pkl files in data/trajectory_local/, run generateTrajectories.py first")
         path = max(files, key=lambda f: f.stat().st_mtime)
 
     data = pd.read_pickle(path)

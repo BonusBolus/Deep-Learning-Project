@@ -30,4 +30,5 @@ htmlcov/
 Thumbs.db
 
 #data
-data/
+data/trajectory_local/
+trajectory_data_local/
