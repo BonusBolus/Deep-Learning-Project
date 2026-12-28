@@ -22,10 +22,13 @@ class GNN(nn.Module):
         super().__init__()
         self.message_dim = message_dim
 
-        edge_input_dim = 2 * node_dim
+        # Input: [r_ij (2), ||r_ij|| (1), v_ij (2), m_i (1), m_j (1)] = 7
+        edge_input_dim = 7
         self.edge_mlp = mlp(edge_input_dim, hidden_dim, message_dim)
-
-        self.node_mlp = mlp(node_dim + message_dim, hidden_dim, node_dim - 1)
+        
+        # Node MLP input: [v_j (2), m_j (1), sum(h_ij) (message_dim)] = 3 + message_dim
+        # Node MLP output: [delta_p (2), delta_v (2)] = 4
+        self.node_mlp = mlp(3 + message_dim, hidden_dim, 4)
         
         self.apply(self._init_weights)
 
@@ -36,10 +39,29 @@ class GNN(nn.Module):
                 nn.init.zeros_(module.bias)
 
     def forward(self, x, edge_index):
-        src, dst = edge_index
-        msgs = self.edge_mlp(torch.cat([x[src], x[dst]], dim=-1))
-        agg = torch.zeros(x.size(0), msgs.size(-1), device=x.device).index_add_(0, dst, msgs)
-        return torch.cat([self.node_mlp(torch.cat([x, agg], dim=-1)), x[:, 4:5]], dim=-1)
+        src, dst = edge_index  # src = i (sender), dst = j (receiver)
+
+        # 1. Edge Update: h_ij = f_e([r_ij, ||r_ij||, v_ij, m_i, m_j])
+        r_ij = x[dst, 0:2] - x[src, 0:2]                                  # [num_edges, 2]
+        r_norm = torch.sqrt(torch.sum(r_ij ** 2, dim=-1, keepdim=True) + 1e-8)  # [num_edges, 1]
+        v_ij = x[dst, 2:4] - x[src, 2:4]                                  # [num_edges, 2]
+        m_i = x[src, 4:5]                                                 # [num_edges, 1]
+        m_j = x[dst, 4:5]                                                 # [num_edges, 1]
+
+        edge_input = torch.cat([r_ij, r_norm, v_ij, m_i, m_j], dim=-1)    # [num_edges, 7]
+        msgs = self.edge_mlp(edge_input)
+
+        # 2. Aggregate incoming messages at destination node j
+        agg = torch.zeros(x.size(0), self.message_dim, device=x.device).index_add_(0, dst, msgs)
+
+        # 3. Node Update: [delta_p, delta_v] = f_v([v_j, m_j, agg])
+        node_input = torch.cat([x[:, 2:5], agg], dim=-1)                  # [num_nodes, 3 + message_dim]
+        delta = self.node_mlp(node_input)                                 # [num_nodes, 4]
+
+        # Add delta to [x, y, vx, vy] and keep mass (column 4) unchanged
+        return torch.cat([x[:, 0:4] + delta, x[:, 4:5]], dim=-1)
+
+
 
 def build_fully_connected_edges(num_nodes):
     # Shape: [num_nodes, num_nodes]
@@ -55,7 +77,7 @@ def build_fully_connected_edges(num_nodes):
 
 # --- Setup ---
 N = 10
-node_features = torch.rand(N, 5)  # [mass, x, y, vx, vy]
+node_features = torch.rand(N, 5)  # [x, y, vx, vy, mass]
 
 edge_index = build_fully_connected_edges(N)
 
