@@ -14,7 +14,20 @@ sys.path.append(str(Path(__file__).parent.parent))  # scr/, the pickles need NBo
 
 from train import Trainer, split_systems
 
-seed = 42
+#### --------------- SETTINGS ---------- #########
+sim_set_name = "test_run"  # name of the pkl file made by generateTrajectories.py
+seed = 42  # for the split, the initial weights and the shuffling
+
+#model settings
+hidden_dim = 32  # width of the hidden layers in both MLPs
+message_dim = 16  # size of the message h_ij
+
+#training settings
+train_fraction = 0.8  # fraction of the systems
+val_fraction = 0.1  # the rest is the test set
+batch_size = 64  # pairs per update
+learning_rate = 1e-3
+epochs = 50
 
 rng = random.seed(seed)
 torch.manual_seed(seed)
@@ -96,15 +109,24 @@ class GNN(nn.Module):
         return torch.cat([X[:, 0:4] + delta, X[:, 4:5]], dim=-1)
 
 class PairDataset(Dataset):
+    """
+    
+    Take trajectory generated file, prepare for training
+    """
     
     def __init__(self, trajectories):
+        
         self.pairs = []
-        dt = trajectories[0].times[1] - trajectories[0].times[0]
+        dt = trajectories[0].times[1] - trajectories[0].times[0] #check dt of data
         for t in trajectories:
+            #check if dt is not adaptive
             if not np.allclose(np.diff(t.times), dt):
                 raise ValueError("trajectories need one fixed time step, run generateTrajectories.py again")
-            mass = torch.tensor([[b.mass] for b in t.bodies], dtype=torch.float32)
-            state = torch.tensor(np.concatenate([t.positions, t.velocities], axis=2), dtype=torch.float32)
+            
+            #build efficient torch tensors
+            mass = torch.tensor([[b.mass] for b in t.bodies], dtype=torch.float32)  # [N, 1]
+            state = torch.tensor(np.concatenate([t.positions, t.velocities], axis=2), dtype=torch.float32)  # [T, N, 2] + [T, N, 2] -> [T, N, 4]
+            # T - 1 pairs of (input [N, 5] = x, y, vx, vy, mass at step k, target [N, 4] = x, y, vx, vy at step k + 1)
             self.pairs += [(torch.cat([a, mass], 1), b) for a, b in zip(state[:-1], state[1:])]
 
     def __len__(self):
@@ -123,14 +145,11 @@ def collate(batch):  # systems have 2-4 bodies: merge them into one big graph wi
 
 # --- Training: only when this file is run, not when GNN is imported somewhere else ---
 if __name__ == "__main__":
-    sim_set_name = "test_run"  # name of the pkl file made by generateTrajectories.py
-    epochs = 50
-
     path = Path(__file__).parents[2] / "data" / "trajectory_local" / f"{sim_set_name}.pkl"
-    parts = split_systems(pd.read_pickle(path), seed, train_fraction=0.8, val_fraction=0.1)  # the rest is the test set
+    parts = split_systems(pd.read_pickle(path), seed, train_fraction, val_fraction)
     train, val, test = [PairDataset(part["trajectory"].tolist()) for part in parts]
     print(f"Pairs: {len(train)} train, {len(val)} validation, {len(test)} test")
 
-    trainer = Trainer(GNN(), train, val, test, collate, batch_size=64, learning_rate=1e-3)
+    trainer = Trainer(GNN(hidden_dim, message_dim), train, val, test, collate, batch_size, learning_rate)
     trainer.fit(epochs, save_path=path.with_suffix(".pt"))
     print(f"Test loss {trainer.test():.4f}")

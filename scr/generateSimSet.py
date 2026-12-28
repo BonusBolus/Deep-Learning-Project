@@ -12,12 +12,12 @@ from tqdm import tqdm
 
 #### --------------- SIMULATION SET SETTINGS ---------- #########
 sim_set_name = "test_run"  # name of the csv file
-N_systems = 100  # accepted systems, with perbuation every system gives 3 runs
+N_systems = 1000  # accepted systems, with perbuation every system gives 3 runs
 seed = 0  # same seed and settings give the same set, use another seed for e.g. a test set
 
 # N-body units (G = 1): dynamics depend only on mass ratios and energy, not absolute scale
-N_bodies_min = 2
-N_bodies_max = 4
+N_bodies_min = 3
+N_bodies_max = 3
 
 #bodie range settings - no radius used
 m_range = [0.1, 1.0]  # sampled log-uniform, ratio <= 10 keeps it learnable
